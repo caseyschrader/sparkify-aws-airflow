@@ -1,38 +1,40 @@
 class SqlQueries:
     songplay_table_insert = ("""
-        SELECT
-                md5(events.sessionid || events.start_time) songplay_id,
-                events.start_time, 
-                events.userid, 
-                events.level, 
-                songs.song_id, 
-                songs.artist_id, 
-                events.sessionid, 
-                events.location, 
-                events.useragent
-                FROM (SELECT TIMESTAMP 'epoch' + ts/1000 * interval '1 second' AS start_time, *
-            FROM staging_events
-            WHERE page='NextSong') events
-            LEFT JOIN staging_songs songs
-            ON events.song = songs.title
-                AND events.artist = songs.artist_name
-                AND events.length = songs.duration
+    SELECT
+        md5(staging_events.sessionid::text || staging_events.ts::text) as playid,
+        TIMESTAMP 'epoch' + staging_events.ts/1000 * interval '1 second' as start_time,
+        staging_events.userid, 
+        staging_events.level, 
+        staging_songs.song_id, 
+        staging_songs.artist_id, 
+        staging_events.sessionid, 
+        staging_events.location, 
+        staging_events.useragent
+    FROM staging_events
+    LEFT JOIN staging_songs
+        ON staging_events.song = staging_songs.title
+        AND staging_events.artist = staging_songs.artist_name
+        AND staging_events.length = staging_songs.duration
+    WHERE staging_events.page = 'NextSong'
+        AND staging_events.userid IS NOT NULL
     """)
-
     user_table_insert = ("""
-        SELECT distinct userid, firstname, lastname, gender, level
-        FROM staging_events
-        WHERE page='NextSong'
+    SELECT DISTINCT userid, firstname, lastname, gender, level
+    FROM staging_events
+    WHERE page='NextSong'
+        AND userid IS NOT NULL
     """)
 
     song_table_insert = ("""
         SELECT distinct song_id, title, artist_id, year, duration
         FROM staging_songs
+        WHERE song_id IS NOT NULL
     """)
 
     artist_table_insert = ("""
         SELECT distinct artist_id, artist_name, artist_location, artist_latitude, artist_longitude
         FROM staging_songs
+        WHERE artist_id IS NOT NULL
     """)
 
     time_table_insert = ("""
