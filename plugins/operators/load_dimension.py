@@ -4,32 +4,41 @@ from airflow.utils.decorators import apply_defaults
 
 class LoadDimensionOperator(BaseOperator):
 
-    ui_color = '#80BD9E'
+    ui_color = '#F98866'
+
+    insert_sql = '''
+        INSERT INTO {}
+        {}
+    '''
 
     @apply_defaults
     def __init__(self,
                  redshift_conn_id='',
                  table='',
                  sql='',
-                 append=False,
                  *args, **kwargs):
 
         super(LoadDimensionOperator, self).__init__(*args, **kwargs)
         self.redshift_conn_id = redshift_conn_id
         self.table = table
         self.sql = sql
-        self.append = append
-        
+
     def execute(self, context):
+        # Establish redshift connection
         self.log.info(f'LoadDimensionOperator: Loading dimension table {self.table}')
         redshift = PostgresHook(postgres_conn_id=self.redshift_conn_id)
-
-        if not self.append:
-            self.log.info(f'Clearing data from dimension table: {self.table}')
-            redshift.run(f'DELETE FROM {self.table}')
-            
+        
+        # Create INSERT query
         self.log.info(f'Inserting data into {self.table}')
-        formatted_sql = f'INSERT INTO {self.table} {self.sql}'
+        formatted_sql = LoadDimensionOperator.insert_sql.format(
+            self.table,
+            self.sql
+        )
+
+        # Run INSERT
+        self.log.info(f"executing INSERT into {self.table}")
         redshift.run(formatted_sql)
 
+
         self.log.info(f'LoadDimensionOperator ran successfully for {self.table}')
+        self.log.info(f"Dimension table loading complete")
