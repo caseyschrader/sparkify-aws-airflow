@@ -1,6 +1,7 @@
 from airflow.hooks.postgres_hook import PostgresHook
 from airflow.providers.amazon.aws.hooks.s3 import S3Hook
-from airflow.providers.amazon.aws.hooks.base.aws import AwsBaseHook
+from airflow.providers.amazon.aws.hooks.base.aws import 
+from airflow.hooks.base import BaseHook
 from airflow.models import BaseOperator
 from airflow.utils.decorators import apply_defaults
 
@@ -33,14 +34,14 @@ class StageToRedshiftOperator(BaseOperator):
         self.s3_key = s3_key
         self.json_path = json_path
 
-    def execute(self, content):
+    def execute(self, context):
 
         # Start staging
         self.log.info(f"StageToRedshiftOperator - Starting execution for table: {self.table}")
 
         #Establish AWS connection
         self.log.info(f"Connecting to AWS using credentials: {self.aws_credentials_id}")
-        aws_hook = AwsBaseHook.get_connection(slef.aws_credentials_id)
+        aws_hook = BaseHook.get_connection(self.aws_credentials_id)
 
         #Establish Redshift connection
         self.log.info (f"Connection to Redshift using connection: {redshift_conn_id}")
@@ -52,13 +53,13 @@ class StageToRedshiftOperator(BaseOperator):
         redshift.run(f"DELETE FROM {self.table}")
 
         # Create S3 path
-        self.log.info(f"Creating S3 path. Bucket" {self.s3_bucket}, Key:{self.s3_key})
+        self.log.info(f"Creating S3 path. Bucket {self.s3_bucket}, Key:{self.s3_key}")
         s3_path = f"s3://{self.s3_bucket}/{self.s3_key}"
-        self.log.info(f"S3 path created: {self.s3_path}")
+        self.log.info(f"S3 path created: {s3_path}")
 
         # Create COPY statement
 
-        self.log.info(f"Creating COPY statement for JSON}")
+        self.log.info(f"Creating COPY statement for JSON")
         formatted_sql = StageToRedshiftOperator.copy_sql.format(
             self.table,
             s3_path,
