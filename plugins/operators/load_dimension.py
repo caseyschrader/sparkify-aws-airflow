@@ -16,12 +16,14 @@ class LoadDimensionOperator(BaseOperator):
                  redshift_conn_id='',
                  table='',
                  sql='',
+                 truncate_table=True,
                  *args, **kwargs):
 
         super(LoadDimensionOperator, self).__init__(*args, **kwargs)
         self.redshift_conn_id = redshift_conn_id
         self.table = table
         self.sql = sql
+        self.truncate_table = truncate_table
 
     def execute(self, context):
         # Establish redshift connection
@@ -36,7 +38,8 @@ class LoadDimensionOperator(BaseOperator):
         )
 
         # Run INSERT
-        self.log.info(f"executing INSERT into {self.table}")
+        mode = "truncate-insert" if self.truncate_table else "append"
+        self.log.info(f"executing INSERT into {self.table} (mode = {mode})")
         redshift.run(formatted_sql)
 
 
