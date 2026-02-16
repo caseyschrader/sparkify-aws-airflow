@@ -1,6 +1,5 @@
 from airflow.hooks.postgres_hook import PostgresHook
 from airflow.providers.amazon.aws.hooks.s3 import S3Hook
-from airflow.providers.amazon.aws.hooks.base.aws import 
 from airflow.hooks.base import BaseHook
 from airflow.models import BaseOperator
 from airflow.utils.decorators import apply_defaults
@@ -44,7 +43,7 @@ class StageToRedshiftOperator(BaseOperator):
         aws_hook = BaseHook.get_connection(self.aws_credentials_id)
 
         #Establish Redshift connection
-        self.log.info (f"Connection to Redshift using connection: {redshift_conn_id}")
+        self.log.info (f"Connection to Redshift using connection: {self.redshift_conn_id}")
         redshift = PostgresHook(postgres_conn_id=self.redshift_conn_id)
 
         # Clear any existing data from tables

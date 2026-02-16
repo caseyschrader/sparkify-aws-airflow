@@ -3,8 +3,6 @@ import pendulum
 import os
 from airflow.decorators import dag
 from airflow.operators.dummy import DummyOperator
-from airflow.providers.postgres.operators.postgres import PostgresOperator
-from airflow.models import Variable
 from operators import (StageToRedshiftOperator, LoadFactOperator,
                        LoadDimensionOperator, DataQualityOperator)
 from helpers import SqlQueries
@@ -15,25 +13,19 @@ default_args = {
     'depends_on_past': False,
     'retries': 3,
     'retry_delay': timedelta(minutes=5),
-    'catchup': False
+    'catchup': False,
+    'email_on_retry': False
 }
 
 @dag(
     default_args=default_args,
     description='Load and transform data in Redshift with Airflow',
-    schedule_interval='@hourly'
+    schedule_interval='@hourly',
+    catchup=False
 )
 def final_project():
 
     start_operator = DummyOperator(task_id='Begin_execution')
-
-    create_tables_task = PostgresOperator(
-    task_id='Create_tables',
-    postgres_conn_id='redshift',
-    sql='create_tables.sql',
-    autocommit=True,
-    split_statements=True
-    )
 
     stage_events_to_redshift = StageToRedshiftOperator(
         task_id='Stage_events',
@@ -50,7 +42,7 @@ def final_project():
         redshift_conn_id='redshift',
         aws_credentials_id='aws_credentials',
         table='staging_songs',
-        s3_bucket='casey-schrader', # I'm just going to hardcode for now
+        s3_bucket='casey-schrader',
         s3_key='song-data',
         json_path='auto'
     )
@@ -67,7 +59,7 @@ def final_project():
         redshift_conn_id='redshift',
         table='users',
         sql=SqlQueries.user_table_insert,
-        append=False
+        truncate_table=True
     )
 
     load_song_dimension_table = LoadDimensionOperator(
@@ -75,7 +67,7 @@ def final_project():
         redshift_conn_id='redshift',
         table='songs',
         sql=SqlQueries.song_table_insert,
-        append=False
+        truncate_table=True
     )
 
     load_artist_dimension_table = LoadDimensionOperator(
@@ -83,7 +75,7 @@ def final_project():
         redshift_conn_id='redshift',
         table='artists',
         sql=SqlQueries.artist_table_insert,
-        append=False
+        truncate_table=True
     )
 
     load_time_dimension_table = LoadDimensionOperator(
@@ -91,7 +83,7 @@ def final_project():
         redshift_conn_id='redshift',
         table='time',
         sql=SqlQueries.time_table_insert,
-        append=False
+        truncate_table=True
     )
 
     run_quality_checks = DataQualityOperator(
@@ -102,12 +94,13 @@ def final_project():
 
     end_operator = DummyOperator(task_id='End_execution')
 
+    # Task dependencies
     start_operator >> [stage_events_to_redshift, stage_songs_to_redshift]
     [stage_events_to_redshift, stage_songs_to_redshift] >> load_songplays_table
-    load_songplays_table >>[load_user_dimension_table, load_song_dimension_table,
-                            load_artist_dimension_table, load_time_dimension_table]
+    load_songplays_table >> [load_user_dimension_table, load_song_dimension_table,
+                             load_artist_dimension_table, load_time_dimension_table]
     [load_user_dimension_table, load_song_dimension_table,
-    load_artist_dimension_table, load_time_dimension_table] >> run_quality_checks
+     load_artist_dimension_table, load_time_dimension_table] >> run_quality_checks
     run_quality_checks >> end_operator
 
 final_project_dag = final_project()
